@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Application Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --sidebar-w: 220px;
+      --accent:    #4f46e5;
+      --accent-dk: #4338ca;
+      --bg:        #f4f6f9;
+      --surface:   #ffffff;
+      --border:    #e2e8f0;
+      --text:      #1e293b;
+      --muted:     #64748b;
+      --log-bg:    #0f172a;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ── */
+    aside {
+      width: var(--sidebar-w);
+      background: #1e293b;
+      color: #94a3b8;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+    }
+
+    .sidebar-logo {
+      padding: 1.4rem 1.25rem 1rem;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      border-bottom: 1px solid #334155;
+      letter-spacing: -0.01em;
+    }
+    .sidebar-logo span { color: var(--accent); }
+
+    nav { padding: 0.75rem 0; flex: 1; }
+
+    .nav-section {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #475569;
+      padding: 0.75rem 1.25rem 0.3rem;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 1.25rem;
+      font-size: 0.875rem;
+      color: #94a3b8;
+      cursor: pointer;
+      border-radius: 0;
+      transition: background 0.12s, color 0.12s;
+      user-select: none;
+      border-left: 3px solid transparent;
+    }
+    .nav-item:hover { background: #273548; color: #e2e8f0; }
+    .nav-item.active {
+      background: #1a3050;
+      color: #e0e7ff;
+      border-left-color: var(--accent);
+    }
+    .nav-item .icon { font-size: 1rem; flex-shrink: 0; }
+
+    /* disabled = coming soon */
+    .nav-item.disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .nav-item.disabled:hover { background: none; color: #94a3b8; }
+
+    .badge {
+      margin-left: auto;
+      font-size: 0.65rem;
+      background: #334155;
+      color: #64748b;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    /* ── Main content ── */
+    main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.15rem; font-weight: 600; }
+    header p  { font-size: 0.85rem; color: var(--muted); margin-top: 0.1rem; }
+
+    #status-badge {
+      margin-left: auto;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.8rem;
+      border-radius: 999px;
+      display: none;
+    }
+    #status-badge.running { display: inline-block; background: #fef9c3; color: #854d0e; }
+    #status-badge.done    { display: inline-block; background: #dcfce7; color: #166534; }
+    #status-badge.error   { display: inline-block; background: #fee2e2; color: #991b1b; }
+
+    /* ── Page sections (shown/hidden via JS) ── */
+    .page { display: none; flex: 1; padding: 2rem; }
+    .page.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Form ── */
+    .field { margin-bottom: 1.1rem; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+    .label-hint { font-weight: 400; color: var(--muted); }
+
+    textarea, input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #fafbfc;
+      resize: vertical;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    textarea:focus, input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79,70,229,0.12);
+      background: #fff;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      padding: 0.65rem 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: var(--accent-dk); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Log ── */
+    #log {
+      background: var(--log-bg);
+      border-radius: 8px;
+      padding: 1.1rem 1.25rem;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 0.8rem;
+      line-height: 1.75;
+      max-height: 380px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #64748b;
+    }
+    #log .iter    { color: #a78bfa; }
+    #log .tool    { color: #38bdf8; }
+    #log .result  { color: #4ade80; }
+    #log .err     { color: #f87171; }
+    #log .sep     { color: #334155; }
+    #log .default { color: #94a3b8; }
+
+    /* ── Result ── */
+    #result-card { display: none; }
+    #result-box {
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      border-radius: 8px;
+      padding: 1.1rem 1.25rem;
+      font-size: 0.9rem;
+      line-height: 1.65;
+      color: #166534;
+      white-space: pre-wrap;
+    }
+    #result-box.error {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────── -->
+<aside>
+  <div class="sidebar-logo">Job<span>Agent</span></div>
+  <nav>
+    <div class="nav-section">Apply</div>
+    <div class="nav-item active" data-page="apply" onclick="navigate(this)">
+      <span class="icon">✉</span> Apply for Job
+    </div>
+
+    <!-- Uncomment / extend these as features are built -->
+    <div class="nav-section">History</div>
+    <div class="nav-item disabled">
+      <span class="icon">📋</span> Applications
+      <span class="badge">soon</span>
+    </div>
+
+    <div class="nav-section">Settings</div>
+    <div class="nav-item disabled">
+      <span class="icon">👤</span> Profile
+      <span class="badge">soon</span>
+    </div>
+    <div class="nav-item disabled">
+      <span class="icon">⚙</span> Preferences
+      <span class="badge">soon</span>
+    </div>
+  </nav>
+</aside>
+
+<!-- ── Main ────────────────────────────────────────────── -->
+<main>
+  <header>
+    <div>
+      <h1 id="page-title">Apply for Job</h1>
+      <p id="page-subtitle">Paste a LinkedIn post and the agent will draft and send the email.</p>
+    </div>
+    <span id="status-badge"></span>
+  </header>
+
+  <!-- Apply page -->
+  <div class="page active" id="page-apply">
+
+    <div class="card">
+      <div class="card-title">Job Details</div>
+      <div class="field">
+        <label for="post">LinkedIn Job Post</label>
+        <textarea id="post" rows="10" placeholder="Paste the full LinkedIn job post here..."></textarea>
+      </div>
+      <div class="field">
+        <label for="manager">
+          Hiring Manager Name
+          <span class="label-hint">(optional)</span>
+        </label>
+        <input type="text" id="manager" placeholder="e.g. Sarah — used only in the email greeting" />
+      </div>
+      <button class="btn" id="run-btn" onclick="runAgent()">Run Agent</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Live Progress</div>
+      <div id="log">Waiting for agent to start…</div>
+    </div>
+
+    <div class="card" id="result-card">
+      <div class="card-title">Result</div>
+      <div id="result-box"></div>
+    </div>
+
+  </div>
+  <!-- /Apply page -->
+
+</main>
+
+<script>
+  // ── Navigation ─────────────────────────────────────────
+  const pageMeta = {
+    apply: {
+      title: "Apply for Job",
+      subtitle: "Paste a LinkedIn post and the agent will draft and send the email."
+    },
+    // Add entries here as new pages are built
+  };
+
+  function navigate(el) {
+    if (el.classList.contains('disabled')) return;
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    const page = el.dataset.page;
+    document.getElementById('page-' + page).classList.add('active');
+    const meta = pageMeta[page] || {};
+    document.getElementById('page-title').textContent    = meta.title    || '';
+    document.getElementById('page-subtitle').textContent = meta.subtitle || '';
+  }
+
+  // ── Agent runner ───────────────────────────────────────
+  async function runAgent() {
+    const post = document.getElementById('post').value.trim();
+    if (!post) { alert('Please paste a LinkedIn job post.'); return; }
+
+    const manager    = document.getElementById('manager').value.trim();
+    const btn        = document.getElementById('run-btn');
+    const log        = document.getElementById('log');
+    const badge      = document.getElementById('status-badge');
+    const resultCard = document.getElementById('result-card');
+    const resultBox  = document.getElementById('result-box');
+
+    // Reset
+    btn.disabled = true;
+    log.innerHTML = '';
+    resultCard.style.display = 'none';
+    resultBox.className = '';
+    resultBox.textContent = '';
+    setStatus('running', 'Running…');
+
+    function appendLog(text, cls = 'default') {
+      const el = document.createElement('div');
+      el.className = cls;
+      el.textContent = text;
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function setStatus(cls, text) {
+      badge.className = cls;
+      badge.textContent = text;
+    }
+
+    // Classify log lines for colour-coding
+    function lineClass(text) {
+      if (/^\[Iteration\s+\d+\]/.test(text))  return 'iter';
+      if (text.startsWith('Tool called:'))      return 'tool';
+      if (text.startsWith('Result:'))           return 'result';
+      if (text.startsWith('──'))                return 'sep';
+      if (/error/i.test(text))                  return 'err';
+      return 'default';
+    }
+
+    try {
+      const response = await fetch('/api/v1/jobs/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ linkedin_post: post, hiring_manager: manager }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server error ${response.status}: ${await response.text()}`);
+      }
+
+      // Read SSE stream manually (EventSource doesn't support POST bodies)
+      const reader  = response.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = '';
+      let   eventType = 'progress';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // hold the potentially incomplete last line
+
+        for (const line of lines) {
+          if (line.startsWith('event: ')) {
+            eventType = line.slice(7).trim();
+          } else if (line.startsWith('data: ')) {
+            let msg;
+            try { msg = JSON.parse(line.slice(6).trim()).message; }
+            catch { msg = line.slice(6).trim(); }
+
+            if (eventType === 'progress') {
+              appendLog(msg, lineClass(msg));
+            } else if (eventType === 'done') {
+              resultBox.textContent    = msg;
+              resultCard.style.display = 'block';
+              setStatus('done', 'Done');
+            } else if (eventType === 'error') {
+              resultBox.textContent    = 'Error: ' + msg;
+              resultBox.className      = 'error';
+              resultCard.style.display = 'block';
+              setStatus('error', 'Error');
+            } else if (eventType === 'close') {
+              btn.disabled = false;
+            }
+            eventType = 'progress'; // reset for next block
+          }
+        }
+      }
+    } catch (err) {
+      appendLog('Connection error: ' + err.message, 'err');
+      setStatus('error', 'Error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import anthropic
+from typing import Callable, Optional
 from .config import ANTHROPIC_API_KEY, MODEL, MAX_ITERATIONS
 from .tools import TOOL_SCHEMAS, TOOL_MAP
 
@@ -21,8 +22,22 @@ class JobApplicationAgent:
         self.client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
         self.conversation_history = []
 
-    def run(self, linkedin_post: str, hiring_manager: str = ""):
-        print("\n── Agent starting ──────────────────────────")
+    def _emit(self, message: str, on_progress: Optional[Callable[[str], None]]):
+        """Route progress to callback (web UI) or stdout (CLI)."""
+        if on_progress:
+            on_progress(message)
+        else:
+            print(message)
+
+    def run(
+        self,
+        linkedin_post: str,
+        hiring_manager: str = "",
+        on_progress: Optional[Callable[[str], None]] = None,
+    ) -> str:
+        emit = lambda msg: self._emit(msg, on_progress)
+
+        emit("── Agent starting ──────────────────────────")
 
         self.conversation_history.append({
             "role": "user",
@@ -37,7 +52,7 @@ class JobApplicationAgent:
         })
 
         for iteration in range(MAX_ITERATIONS):
-            print(f"\n[Iteration {iteration + 1}]")
+            emit(f"[Iteration {iteration + 1}]")
 
             response = self.client.messages.create(
                 model=MODEL,
@@ -47,7 +62,7 @@ class JobApplicationAgent:
                 messages=self.conversation_history
             )
 
-            print(f"Stop reason: {response.stop_reason}")
+            emit(f"Stop reason: {response.stop_reason}")
 
             if response.stop_reason == "tool_use":
 
@@ -63,8 +78,8 @@ class JobApplicationAgent:
                         tool_name = block.name
                         tool_args = block.input
 
-                        print(f"Tool called: {tool_name}")
-                        print(f"Arguments:   {tool_args}")
+                        emit(f"Tool called: {tool_name}")
+                        emit(f"Arguments:   {tool_args}")
 
                         tool_fn = TOOL_MAP.get(tool_name)
                         if tool_fn:
@@ -72,11 +87,11 @@ class JobApplicationAgent:
                                 result = tool_fn(**tool_args)
                             except Exception as e:
                                 result = {"error": str(e)}
-                                print(f"Tool error: {e}")
+                                emit(f"Tool error: {e}")
                         else:
                             result = {"error": f"Unknown tool: {tool_name}"}
 
-                        print(f"Result:      {result}")
+                        emit(f"Result:      {result}")
 
                         tool_results.append({
                             "type": "tool_result",
@@ -95,9 +110,9 @@ class JobApplicationAgent:
                     if hasattr(block, "text"):
                         final_message += block.text
 
-                print("\n── Agent complete ──────────────────────────")
-                print(f"\n{final_message}")
+                emit("── Agent complete ──────────────────────────")
+                emit(final_message)
                 return final_message
 
-        print(f"\n── Agent stopped: hit MAX_ITERATIONS ({MAX_ITERATIONS}) ──")
+        emit(f"── Agent stopped: hit MAX_ITERATIONS ({MAX_ITERATIONS}) ──")
         return "Agent did not complete within the iteration limit."
